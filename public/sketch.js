@@ -1,70 +1,40 @@
-/**
- * Delay used when sampling past snapshots for interpolation.
- * @const {number}
- */
-const INTERP_DELAY = 100; // ms. Draw the world this far in the past so there are always two snapshots to blend.
-/**
- * Player colors used for rendering up to 4 wheels.
- * @const {string[]}
- */
-const COLORS = ['hsl(210.63 65.3% 57.06%)', 'hsl(25.17 79.09% 56.86%)', 'hsl(148 48.39% 42.55%)', 'hsl(282.58 38.91% 53.14%)'];
+/** @const {number} Draw 100 ms into the past for snapshot interpolation. */
+const INTERP_DELAY = 100;
+/** @const {string[]} Player colors. */
+const COLORS = ['rgb(74 144 217)', 'rgb(232 130.99 57.99)', 'rgb(56 161.01 105)', 'rgb(155 89.01 182)'];
 
-/**
- * Active WebSocket connection to the game server.
- * @type {WebSocket | null}
- */
+WALL_COLORS = {
+    solid: { col1: '#00000000', col2: '#646464', },
+    grip: { col1: '#00000000', col2: '#07144F' },
+    ice: { col1: '#3568C2D1', col2: '#00C8C8',  },
+    fire: { col1: '#C01B1B', col2: '#840202', },
+    rubber: { col1: '#22A20E', col2: '#0A4D00'},
+    spring: { col1: '#C23ED4', col2: '#CF48C6'}
+}
+/** @type {WebSocket | null} */
 let ws;
-/**
- * Local player index in the current match.
- * @type {number | null}
- */
+/** @type {number | null} */
 let myIndex = null;
-/**
- * Status text displayed above the game area.
- * @type {string}
- */
+/** @type {string} */
 let status = 'Connecting...';
-/**
- * Current lobby state while waiting before the match starts, or null once in-game.
- * @type {{ worldIndex: number, worlds: { index: number, name: string }[], playerCount: number, maxPlayers: number, isHost: boolean, serverIp: string, serverPort: number | string } | null}
- */
+/** @type {{ worldIndex: number, worlds: { index: number, name: string }[], playerCount: number, maxPlayers: number, isHost: boolean, serverIp: string, serverPort: number | string } | null} */
 let lobbyState = null;
-/**
- * Recent network snapshots used for interpolation.
- * @type {{ t: number, wheels: { x: number, y: number, angle: number , isKing: boolean}[] }[]}
- */
+/** @type {{ t: number, wheels: { x: number, y: number, angle: number, isKing: boolean }[] }[]} */
 let snapshots = [];
-/**
- * Last serialized input message sent to the server.
- * @type {string}
- */
+/** @type {string} */
 let lastSent = '';
-/**
- * The wall segments for the current map.
- * @type {Array<{ x1: number, y1: number, x2: number, y2: number, type: string }>}
- */
+/** @type {Array<{ x1: number, y1: number, x2: number, y2: number, type: string }>} */
 let currentWalls = Sim.WORLDS[0].walls;
-/**
- * Estimated offset between the client's clock and the server clock.
- * @type {number | null}
- */
+/** @type {number | null} Estimated client-server clock offset. */
 let clockOffset = null;
-/**
- * Virtual input state for touch controls.
- * @type {{ left: boolean, right: boolean, boost: boolean }}
- */
+/** @type {{ left: boolean, right: boolean, boost: boolean }} */
 const touchInput = { left: false, right: false, boost: false };
 
-/**
- * DOM container for pre-match lobby controls (world picker & start button).
- * @type {HTMLElement | null}
- */
+/** @type {HTMLElement | null} Lobby controls container. */
 let lobbyUiEl = null;
 
 let countdownText = '';
-/**
- * Initialize the drawing canvas, lobby UI, and input listeners, then connect to the server.
- */
+/** Initialize canvas, controls, listeners, and connection. */
 function setup() {
   createCanvas(windowWidth, windowHeight);
   setupLobbyUi();
@@ -74,9 +44,7 @@ function setup() {
   connect();
 }
 
-/**
- * Create a lightweight floating overlay for selecting the world and starting the match.
- */
+/** Create the lobby overlay. */
 function setupLobbyUi() {
   lobbyUiEl = document.createElement('div');
   lobbyUiEl.id = 'lobby-ui';
@@ -85,11 +53,11 @@ function setupLobbyUi() {
     top: '50%',
     left: '50%',
     transform: 'translate(-50%, -50%)',
-    background: 'hsla(0 0% 100% / 0.94)',
-    color: 'hsl(0 0% 6.67%)',
+    background: 'rgba(255 255 255 / 0.94)',
+    color: 'rgb(17.01 17.01 17.01)',
     padding: '20px 24px',
     borderRadius: '12px',
-    boxShadow: '0 8px 28px hsla(0 0% 0% / 0.35)',
+    boxShadow: '0 8px 28px rgba(0 0 0 / 0.35)',
     display: 'none',
     flexDirection: 'column',
     gap: '12px',
@@ -141,7 +109,7 @@ function setupLobbyUi() {
   inviteLink.id = 'lobby-invite';
   inviteLink.target = '_blank';
   inviteLink.rel = 'noopener';
-  inviteLink.style.color = '#1a56db';
+  inviteLink.style.color = 'rgb(26 86 219)';
   inviteLink.style.wordBreak = 'break-all';
 
   label.appendChild(selector);
@@ -149,9 +117,7 @@ function setupLobbyUi() {
   document.body.appendChild(lobbyUiEl);
 }
 
-/**
- * Sync the lobby overlay visibility and controls with `lobbyState`.
- */
+/** Sync the lobby overlay with lobbyState. */
 function renderLobbyUi() {
   if (!lobbyUiEl) return;
   if (!lobbyState || myIndex !== null) {
@@ -181,9 +147,7 @@ function renderLobbyUi() {
 }
 
 let goTimer = null;
-/**
- * Open a WebSocket connection to the game server and route gameplay messages.
- */
+/** Open the WebSocket and route server messages. */
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}`);
@@ -255,49 +219,56 @@ function connect() {
   };
 }
 
-/**
- * Resize the canvas when the browser window changes size.
- */
+/** Resize the canvas with the window. */
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
 }
 
-/**
- * Set up the fullscreen button if the browser supports it.
- */
+
+/** Set up the fullscreen button when supported. */
 function setupFullscreenButton() {
   const fullscreenButton = document.getElementById('fullscreen-button');
+  const aboutButton = document.getElementById('about-button');
+  const aboutModal = document.getElementById('about-modal');
   const page = document.documentElement;
   const enterFullscreen = page.requestFullscreen || page.webkitRequestFullscreen;
   const alreadyFullscreen = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
     || navigator.standalone;
 
-  // Hide the button where it can't work (iPhone) or isn't needed (installed app).
-  if (!enterFullscreen || alreadyFullscreen) { fullscreenButton.style.display = 'none'; return; }
-
-  fullscreenButton.addEventListener('click', async () => {
-    try {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } else {
-        await enterFullscreen.call(page);
-        if (screen.orientation && screen.orientation.lock) {
-          await screen.orientation.lock('landscape').catch(() => { }); // not every browser allows it
+  // Hide unsupported or unnecessary fullscreen controls.
+  if (!enterFullscreen || alreadyFullscreen) fullscreenButton.style.display = 'none';
+  else {
+    fullscreenButton.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        } else {
+          await enterFullscreen.call(page);
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape').catch(() => { }); // not every browser allows it
+          }
         }
+      } catch (error) {
+        console.warn('Fullscreen was refused', error);
       }
-    } catch (error) {
-      console.warn('Fullscreen was refused', error);
-    }
+    });
+  }
+
+  // Toggle the about modal.
+  aboutButton.addEventListener('click', () => {
+    aboutModal.style.display = aboutModal.style.display === 'block' ? 'none' : 'block';
+  });
+  document.getElementById('close-about').addEventListener('click', () => {
+    document.getElementById('about-modal').style.display = 'none';
   });
 }
 
-/**
- * Render the current frame, including interpolated world state and HUD overlays.
- */
-function draw() {
-  background(30); // the bars around the game area when the window's shape differs from the world's
 
-  // Fit the whole world inside the window without stretching it, so every player sees the same area.
+/** Render the interpolated world and HUD. */
+function draw() {
+  background(30); // Letterbox bars.
+
+  // Fit the world inside the window without stretching.
   const zoom = Math.min(width / Sim.W, height / Sim.H);
   const offsetX = (width - Sim.W * zoom) / 2;
   const offsetY = (height - Sim.H * zoom) / 2;
@@ -311,7 +282,7 @@ function draw() {
   translate(offsetX, offsetY);
   scale(zoom);
 
-  // Clip to the world so nothing draws out in the bars.
+  // Clip drawing to the world.
   drawingContext.save();
   drawingContext.beginPath();
   drawingContext.rect(0, 0, Sim.W, Sim.H);
@@ -324,27 +295,10 @@ function draw() {
   pop();
 
   for (const w of currentWalls) {
-    push();
-    switch (w.type) {
-      case 'solid': stroke(100); break;
-      case 'grip': stroke('hsl(229.17 83.72% 16.86%)'); fill('hsl(0 0% 0%)'); break;
-      case 'ice': stroke('hsl(180 100% 39.22%)'); fill('hsl(180 91.01% 34.9%)'); break;
-      case 'fire': stroke('hsl(0 97.01% 26.27%)'); fill('hsl(27.06 100% 50%)'); break;
-      case 'rubber': stroke('hsl(112.21 100% 15.1%)'); fill('hsl(111.61 97.89% 18.63%)'); break;
-      default: stroke(150); break;
-    }
-    let dy = w.y2 - w.y1;
-    let dx = w.x2 - w.x1;
-    let angle = Math.atan2(dy, dx);
-    let length = Math.sqrt(dx * dx + dy * dy);
-    translate(w.x1, w.y1);
-    rotate(angle);
-    strokeWeight(1);
-    rect(0, 0, length, 2, 0.5);
-    pop();
+   drawWall(w);
   }
   if (wheels) wheels.forEach((w, i) => {
-    if (w && w.active !== false) drawWheel(w, COLORS[i] || 'hsl(0 0% 40%)', i === myIndex);
+    if (w && w.active !== false) drawWheel(w, COLORS[i] || 'rgb(102 102 102)', i === myIndex);
   });
 
   drawingContext.restore();
@@ -362,7 +316,7 @@ function draw() {
     pop();
   }
 
-  if (status ) {  //
+  if (status) {
     push();
     fill(200, 200, 200, 150);
     rectMode(CENTER);
@@ -374,9 +328,22 @@ function draw() {
   }
 }
 
-/**
- * Attach pointer events to the on-screen touch controls and update the virtual input state.
- */
+/** Draw a wall */
+function drawWall(w) {
+ push();
+    fill(WALL_COLORS[w.type]?.col1 ?? 'rgba(0 0 0 / 0)');
+    stroke(WALL_COLORS[w.type]?.col2 ?? 'rgb(0 0 0)');
+    let dy = w.y2 - w.y1;
+    let dx = w.x2 - w.x1;
+    let angle = Math.atan2(dy, dx);
+    let length = Math.sqrt(dx * dx + dy * dy);
+    translate(w.x1, w.y1);
+    rotate(angle);
+    strokeWeight(1);
+    rect(0, 0, length, 2, 0.5);
+    pop();
+}
+/** Attach pointer controls and update virtual input. */
 function setupTouchControls() {
   if (new URLSearchParams(location.search).has('touch')) document.body.classList.add('show-controls');
 
@@ -385,7 +352,7 @@ function setupTouchControls() {
 
     const press = (event) => {
       event.preventDefault();
-      button.setPointerCapture(event.pointerId); // keep receiving events even if the finger slides off
+      button.setPointerCapture(event.pointerId); // Track slides outside the button.
       touchInput[action] = true;
       button.classList.add('held');
     };
@@ -398,13 +365,11 @@ function setupTouchControls() {
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);
     button.addEventListener('lostpointercapture', release);
-    button.addEventListener('contextmenu', (event) => event.preventDefault()); // no long-press menu
+    button.addEventListener('contextmenu', (event) => event.preventDefault()); // Disable long-press menu.
   }
 }
 
-/**
- * Send the player's current input to the server when it changes.
- */
+/** Send input to the server when it changes. */
 function sendInput() {
   if (myIndex === null || !ws || ws.readyState !== WebSocket.OPEN) return;
   const msg = JSON.stringify({
@@ -416,10 +381,7 @@ function sendInput() {
   if (msg !== lastSent) { ws.send(msg); lastSent = msg; }
 }
 
-/**
- * Blend the two snapshots that surround the current render time.
- * @returns {{ x: number, y: number, angle: number, active: boolean, isKing: boolean }[] | null}
- */
+/** @returns {{ x: number, y: number, angle: number, active: boolean, isKing: boolean }[] | null} Interpolated wheel state. */
 function sampleState() {
   if (snapshots.length === 0 || clockOffset === null) return null;
   const renderT = performance.now() - clockOffset - INTERP_DELAY;
@@ -427,13 +389,13 @@ function sampleState() {
   if (snapshots.length === 1) return snapshots[0].wheels;
 
   const [a, b] = snapshots;
-  const k = constrain((renderT - a.t) / (b.t - a.t), 0, 1); // clamped: never extrapolate
+  const k = constrain((renderT - a.t) / (b.t - a.t), 0, 1); // Clamp to snapshots.
   return a.wheels.map((wa, i) => {
     const wb = b.wheels[i];
     if (!wb) return wa;
     const isActive = wa.active !== false && wb.active !== false;
     const isKing = k < 0.5 ? wa.isKing === true : wb.isKing === true;
-    // x wraps around, so blend the shorter way around, which may cross the wrap.
+    // Blend across the wrap using the shortest path.
     let deltaX = wb.x - wa.x;
     if (deltaX > Sim.WRAP_PERIOD / 2) deltaX -= Sim.WRAP_PERIOD;
     else if (deltaX < -Sim.WRAP_PERIOD / 2) deltaX += Sim.WRAP_PERIOD;
@@ -444,12 +406,7 @@ function sampleState() {
   });
 }
 
-/**
- * Draw a single wheel including its facing marker and self-label.
- * @param {{ x: number, y: number, angle: number, active: boolean }} w
- * @param {string} col
- * @param {boolean} isMe
- */
+/** @param {{ x: number, y: number, angle: number, active: boolean }} w @param {string} col @param {boolean} isMe Draw a wheel. */
 function drawWheel(w, col, isMe) {
   const r = 10;
   push();
@@ -460,6 +417,7 @@ function drawWheel(w, col, isMe) {
   noFill();
   circle(0, 0, r * 1.7);
   rotate(w.angle);
+  stroke(0, 0, 0, 75);
   for (let i = 0; i <= 8; i++) {
     line(-r, 0, 0, 0);
     rotate(QUARTER_PI);
@@ -467,7 +425,7 @@ function drawWheel(w, col, isMe) {
 
   pop();
 
-  if (w.isKing) { // Draw a crown above the king wheel
+  if (w.isKing) { // Draw the king crown.
     push();
     translate(w.x, w.y - r * 1.8);
     noStroke();
@@ -487,20 +445,12 @@ function drawWheel(w, col, isMe) {
   }
 }
 
-/**
- * Steering zone sensitivity settings.
- * @const {number}
- */
-const STEER_DEADZONE_PX = 10;    // slide less than this and the wheel doesn't steer
-/**
- * Maximum distance the steering knob can travel before its anchor follows the finger.
- * @const {number}
- */
-const STEER_MAX_TRAVEL_PX = 45;  // past this, the starting point follows the finger so reversing is quick
+/** @const {number} Steering dead zone. */
+const STEER_DEADZONE_PX = 10;
+/** @const {number} Maximum knob travel. */
+const STEER_MAX_TRAVEL_PX = 45;
 
-/**
- * Initialize the virtual steering pad for touch controls.
- */
+/** Initialize the virtual steering pad. */
 function setupSteeringZone() {
   const steerZone = document.getElementById('steer-zone');
   const ring = steerZone.querySelector('.ring');
@@ -509,7 +459,7 @@ function setupSteeringZone() {
   let anchorX = 0;
 
   steerZone.addEventListener('pointerdown', (event) => {
-    if (activePointerId !== null) return; // already steering with another finger
+    if (activePointerId !== null) return;
     event.preventDefault();
     activePointerId = event.pointerId;
     steerZone.setPointerCapture(event.pointerId);
@@ -525,7 +475,7 @@ function setupSteeringZone() {
     if (event.pointerId !== activePointerId) return;
     let slideX = event.clientX - anchorX;
 
-    // Past the max travel, drag the anchor along so the finger is never far from it.
+    // Move the anchor after maximum travel.
     if (slideX > STEER_MAX_TRAVEL_PX) { anchorX = event.clientX - STEER_MAX_TRAVEL_PX; slideX = STEER_MAX_TRAVEL_PX; }
     else if (slideX < -STEER_MAX_TRAVEL_PX) { anchorX = event.clientX + STEER_MAX_TRAVEL_PX; slideX = -STEER_MAX_TRAVEL_PX; }
 
@@ -541,7 +491,7 @@ function setupSteeringZone() {
     touchInput.left = false;
     touchInput.right = false;
     steerZone.classList.remove('active');
-    for (const element of [ring, knob]) { element.style.left = ''; element.style.top = ''; } // back to the resting spot
+    for (const element of [ring, knob]) { element.style.left = ''; element.style.top = ''; }
   };
   steerZone.addEventListener('pointerup', stopSteering);
   steerZone.addEventListener('pointercancel', stopSteering);
@@ -549,10 +499,7 @@ function setupSteeringZone() {
   steerZone.addEventListener('contextmenu', (event) => event.preventDefault());
 }
 
-/**
- * Prevent the page from scrolling while arrow keys or space are used for steering.
- * @returns {boolean}
- */
+/** @returns {boolean} Prevent steering keys from scrolling. */
 function keyPressed() {
   if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return false; // stop page scroll
 }

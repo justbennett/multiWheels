@@ -6,14 +6,20 @@ html, body {
 }
 canvas { display: block; }
 
+#top-menu {
+    position: fixed; top: 12px; right: 12px; z-index: 3;
+    display: flex; justify-content: flex-end; align-items: center;
+    gap: 12px; height: 44px;
+    font-family: sans-serif; font-size: 14px; color: #fff;
+    pointer-events: auto;
+}
 /* Fullscreen button */
-#fullscreen-button {
-    position: fixed; top: 12px; right: 12px; z-index: 10;
+#top-menu button {
+    position: relative;
     width: 40px; height: 40px; font-size: 24px; color: #fff;
     background: rgba(128, 128, 128, 0.35); border: 2px solid rgba(255, 255, 255, 0.6); border-radius: 8px;
     touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto;
 }
-
    
 #controls {
   display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
@@ -49,7 +55,12 @@ canvas { display: block; }
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: rgba(255, 255, 255, 0.94);
+  min-width: 260px;
+}
+
+.info-box{
+  position: fixed;
+  background: rgba(255, 255, 255, 0.9);
   color: #111;
   padding: 20px 24px;
   border-radius: 12px;
@@ -57,9 +68,16 @@ canvas { display: block; }
   display: none;
   flex-direction: column;
   gap: 12px;
-  min-width: 260px;
   z-index: 20;
   font-family: sans-serif;
+}
+
+#about-modal {
+  position: fixed;
+  top: 68px;
+  right: 12px;
+  width: 20vw;
+  box-sizing: border-box; 
 }
 
 #lobby-players {
@@ -75,3 +93,4 @@ canvas { display: block; }
 @media (pointer: coarse) and (orientation: portrait) { #rotate-notice { display: flex; } }
 body.show-controls #controls { display: flex; }
 body.show-controls #steer-zone { display: block; } /* ?touch in the URL: test on a desktop */
+

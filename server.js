@@ -6,42 +6,21 @@ const { WebSocketServer } = require('ws');
 const Sim = require('./public/sim.js');
 
 
-/**
- * The Network IP for sharing
- * @type {string}
- */
+/** @type {string} Network IP for sharing. */
 const SERVER_IP = getServerIp();
 
-/**
- * The port the server listens on.
- * @type {number}
- */
+/** @type {number} */
 const PORT = process.env.PORT || 3000;
-/**
- * Directory containing the static browser assets.
- * @type {string}
- */
+/** @type {string} Directory containing static browser assets. */
 const PUBLIC = path.join(__dirname, 'public');
-/**
- * MIME types used for serving static files.
- * @type {Record<string, string>}
- */
+/** @type {Record<string, string>} */
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-/**
- * Maximum number of players allowed in a match.
- * @type {number}
- */
+/** @type {number} */
 const MAX_PLAYERS = 4;
-/**
- * Countdown duration in milliseconds before simulation ticks start.
- * @type {number}
- */
+/** @type {number} Countdown before simulation ticks start. */
 const COUNTDOWN_MS = 3000;
 
-/**
- * Create the HTTP server and serve static files from the public folder.
- * @type {http.Server}
- */
+/** @type {http.Server} HTTP server for lobby and static assets. */
 const server = http.createServer((req, res) => {
   const urlPath = req.url.split('?')[0];
   const file = path.normalize(path.join(PUBLIC, urlPath === '/' ? 'index.html' : urlPath));
@@ -53,15 +32,12 @@ const server = http.createServer((req, res) => {
   });
 });
 
-/**
- * Get the Network Interface IP address of the server, or fallback to localhost.
- * @returns {string}
- */
+/** @returns {string} Network interface IP, or localhost. */
 function getServerIp() {
   const interfaces = os.networkInterfaces();
   let fallbackIp = null;
 
-  // Prefer a 192.168.x.x LAN IP
+  // Prefer LAN IP.
   for (const name of Object.keys(interfaces)) {
     for (const iface of interfaces[name]) {
       if (iface.family === 'IPv4' && !iface.internal) {
@@ -71,7 +47,7 @@ function getServerIp() {
     }
   }
 
-  // Try to resolve hostname to an IP and use it if it's a LAN IP
+  // Fall back to a resolvable LAN hostname.
   try {
     const hostname = os.hostname();
     if (hostname && hostname !== 'localhost') {
@@ -84,7 +60,7 @@ function getServerIp() {
       }
     }
   } catch (e) {
-    // Ignore DNS errors
+    // Ignore DNS errors.
   }
 
   if (!fallbackIp) {
@@ -92,29 +68,16 @@ function getServerIp() {
   }
   return fallbackIp || 'localhost';
 }
-/**
- * WebSocket server used for lobby and gameplay synchronization.
- * @type {WebSocketServer}
- */
+/** @type {WebSocketServer} Lobby and gameplay synchronization. */
 const wss = new WebSocketServer({ server, maxPayload: 1024 });
 
-/**
- * Send a JSON message through a socket if it is still open.
- * @param {WebSocket | null | undefined} ws
- * @param {object} msg
- */
+/** @param {WebSocket | null | undefined} ws @param {object} msg */
 const send = (ws, msg) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 
-/**
- * Available world options sent to lobby clients.
- * @type {{ index: number, name: string }[]}
- */
+/** @type {{ index: number, name: string }[]} */
 const worldOptions = Sim.WORLDS.map((w, index) => ({ index, name: w.name }));
 
-/**
- * Resolve the starting world index from WORLD env var if valid, else 0.
- * @returns {number}
- */
+/** @returns {number} Starting world index. */
 function resolveInitialWorldIndex() {
   const pinnedWorld = Number(process.env.WORLD);
   if (Number.isInteger(pinnedWorld) && pinnedWorld >= 0 && pinnedWorld < Sim.WORLDS.length) {
@@ -123,10 +86,7 @@ function resolveInitialWorldIndex() {
   return 0;
 }
 
-/**
- * Create a fresh pre-match lobby state.
- * @returns {{ worldIndex: number, players: WebSocket[] }}
- */
+/** @returns {{ worldIndex: number, players: WebSocket[] }} Fresh lobby state. */
 function createLobby() {
   return {
     worldIndex: resolveInitialWorldIndex(),
@@ -136,9 +96,7 @@ function createLobby() {
 
 let lobby = createLobby();
 
-/**
- * Broadcast current lobby state to all sockets in the lobby.
- */
+/** Broadcast lobby state to all sockets. */
 function broadcastLobby() {
   const payload = {
     type: 'lobby',
@@ -156,10 +114,7 @@ function broadcastLobby() {
   });
 }
 
-/**
- * Start a match with a 3-second countdown before the simulation begins stepping.
- * @param {{ worldIndex: number, players: WebSocket[] }} currentLobby
- */
+/** @param {{ worldIndex: number, players: WebSocket[] }} currentLobby Start a match after countdown. */
 function launchMatch(currentLobby) {
   const players = currentLobby.players.filter((ws) => ws.readyState === 1);
   if (players.length === 0) return;
@@ -250,10 +205,7 @@ function launchMatch(currentLobby) {
   }, 8);
 }
 
-/**
- * Remove a socket from the active lobby and notify remaining players.
- * @param {WebSocket} ws
- */
+/** @param {WebSocket} ws Remove a socket from the lobby. */
 function removeFromLobby(ws) {
   const idx = lobby.players.indexOf(ws);
   if (idx === -1) return;
@@ -263,11 +215,7 @@ function removeFromLobby(ws) {
   broadcastLobby();
 }
 
-/**
- * Mark a departing player's seat inactive without renumbering other seats.
- * @param {object} room
- * @param {WebSocket} ws
- */
+/** @param {object} room @param {WebSocket} ws Mark a seat inactive without renumbering. */
 function handlePlayerLeaveRoom(room, ws) {
   if (room.over) return;
   const seatSlot = ws.slot;
@@ -353,7 +301,5 @@ wss.on('connection', (ws) => {
   });
 });
 
-/**
- * Start the game server and log the listening URL.
- */
+/** Start the game server and log the URL. */
 server.listen(PORT, () => console.log(`http://localhost:${PORT}`));

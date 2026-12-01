@@ -6,7 +6,13 @@ All code should be human readable and well formatted.
 
 ### Commenting
 
-JSdoc-compatible types only, using @typedef for object shapes
+Keep comments concise and readable, and use compact inline type hints
+
+```
+/** @param {number} worldIndex @param {number} playerCount */
+function createWorld(worldIndex = 0, playerCount = 2) {
+```
+
 
 ## Naming Rules
 - Never rename existing variables; use readable names for new ones.

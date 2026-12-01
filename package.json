@@ -5,7 +5,6 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "docs": "jsdoc server.js public/sim.js -d out"
   },
   "dependencies": {
     "ws": "^8.18.0"
